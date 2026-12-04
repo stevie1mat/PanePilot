@@ -1,5 +1,9 @@
 # PanePilot
 
+[![Watch the 30-second PanePilot demo](docs/demo/panepilot-demo.jpg)](https://github.com/stevie1mat/PanePilot/blob/main/docs/demo/panepilot-demo.mp4)
+
+**[Watch the 30-second demo](https://github.com/stevie1mat/PanePilot/blob/main/docs/demo/panepilot-demo.mp4)** — automatic layouts, restore, and Ask PanePilot with Apple Intelligence.
+
 A local window manager for macOS. PanePilot reads the free space on your displays and keeps every window in it: windows are placed when they open, neighbours grow into space that closes, and nothing is moved unless the geometry allows it.
 
 The window engine and all layout logic are written in Rust. The menu bar item and control panel are native AppKit, driven through `objc_msgSend` from the same Rust process, with a small Swift helper for Apple's on-device model and macOS login services.
