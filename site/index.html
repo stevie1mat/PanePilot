@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PanePilot — a local window manager for macOS</title>
+<meta name="description" content="PanePilot reads the free space on your displays and keeps every window in it. Windows are placed when they open, neighbours grow into space that closes, and nothing moves unless the geometry allows it." />
+<meta name="theme-color" content="#0a0a0b" />
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="nav">
+  <span class="progress" id="progress" aria-hidden="true"></span>
+  <div class="shell nav-inner">
+    <a class="wordmark" href="#top">
+      <img src="assets/mark.svg" alt="" width="26" height="26" />
+      <span>PanePilot</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#arrangement">Arrangement</a>
+      <a href="#requests">Requests</a>
+      <a href="#panel">Panel</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="btn btn-small" href="downloads/PanePilot-1.0.0.dmg" download>Download</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="shell">
+      <h1 class="hero-title">
+        <span class="line"><span>Give every window</span></span>
+        <span class="line"><span>a place.</span></span>
+      </h1>
+      <p class="hero-lede rise" style="--delay: .30s">
+        A local window manager for macOS. PanePilot reads the free space on your displays and
+        keeps every window in it: windows are placed when they open, neighbours grow into space
+        that closes, and nothing moves unless the geometry allows it.
+      </p>
+      <div class="hero-actions rise" style="--delay: .42s">
+        <a class="btn" href="downloads/PanePilot-1.0.0.dmg" download>
+          Download for macOS
+          <span class="btn-meta">1.0.0 · 1.2 MB</span>
+        </a>
+        <a class="link" href="#panel">
+          See the panel
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </div>
+
+      <dl class="spec-strip rise" style="--delay: .52s">
+        <div><dt>System</dt><dd>macOS 14 Sonoma or later</dd></div>
+        <div><dt>Hardware</dt><dd>Apple Silicon</dd></div>
+        <div><dt>Account</dt><dd>None required</dd></div>
+        <div><dt>Network</dt><dd>Never used</dd></div>
+      </dl>
+    </div>
+
+    <div class="shell hero-shot">
+      <div class="hero-shot-frame">
+        <img src="assets/panel-home.png" alt="The PanePilot control panel: Tidy Windows and Restore Original, Ask PanePilot, and the automatic arrangement switch" width="2000" height="1520" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="arrangement">
+    <div class="shell">
+      <p class="index" data-reveal><span>01</span>Arrangement</p>
+      <div class="lede-grid" data-reveal>
+        <h2>It keeps the workspace in shape.</h2>
+        <p>
+          Each display is arranged on its own, with adaptive layouts or your choice of columns,
+          rows, or a main window with a stack. Gaps run from 0 to 16 points.
+        </p>
+      </div>
+    </div>
+
+    <div class="shell story-grid">
+      <div class="story-visual">
+        <div class="story-pin">
+          <div class="display" id="display" data-state="open">
+            <div class="tile t-browser" data-tile="browser">
+              <span class="tile-name">Browser</span>
+              <span class="tile-body" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+            <div class="tile t-code" data-tile="code">
+              <span class="tile-name">Code</span>
+              <span class="tile-body" aria-hidden="true"><i></i><i></i></span>
+            </div>
+            <div class="tile t-notes" data-tile="notes">
+              <span class="tile-name">Notes</span>
+              <span class="tile-body" aria-hidden="true"><i></i></span>
+            </div>
+          </div>
+          <div class="story-dots" aria-hidden="true">
+            <i data-dot="open"></i><i data-dot="resize"></i><i data-dot="close"></i>
+          </div>
+          <p class="story-caption">
+            Illustrative layouts. Placement respects available space, locks and app minimum sizes.
+          </p>
+        </div>
+      </div>
+
+      <div class="story-steps">
+        <article class="story-step is-active" data-step="open">
+          <p class="story-n">01</p>
+          <h3>Placed on open</h3>
+          <p>A new window finds room where the display has it, stops at its neighbours, and starts near the size that app usually takes.</p>
+        </article>
+        <article class="story-step" data-step="resize">
+          <p class="story-n">02</p>
+          <h3>Reflow on resize</h3>
+          <p>Drag an edge and neighbours take the difference. Edges snap to nearby windows, halves or thirds.</p>
+        </article>
+        <article class="story-step" data-step="close">
+          <p class="story-n">03</p>
+          <h3>Grow into the void</h3>
+          <p>Close a window and its neighbours expand into the space left behind. <em>Fill Free Space</em> and <em>Close Gaps Now</em> do the same on demand.</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="shell">
+      <div class="table-block" data-reveal>
+        <div class="table-copy">
+          <h3>Drag to arrange</h3>
+          <p>
+            A translucent preview shows where the window will land before you let go, so a drop
+            is never a guess. A window you move by hand is left alone by automation for two
+            minutes.
+          </p>
+          <p class="shortcuts">
+            <kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd> opens the feature menu · <kbd>⌃</kbd><kbd>⌥</kbd><kbd>Return</kbd> fills free space
+          </p>
+        </div>
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Gesture</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Drop into empty space</td><td>Fill the space, stopping at neighbours</td></tr>
+            <tr><td>Drop onto a window</td><td>Split it in half, or into thirds near an edge</td></tr>
+            <tr><td><kbd>Shift</kbd> + drop</td><td>Swap positions and sizes, across displays too</td></tr>
+            <tr><td><kbd>Command</kbd> + drop</td><td>Cascade both in one spot; fill the space left behind</td></tr>
+            <tr><td>Resize</td><td>Reflow neighbours, snap to windows, halves or thirds</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="requests">
+    <div class="shell">
+      <p class="index" data-reveal><span>02</span>Requests</p>
+      <div class="lede-grid" data-reveal>
+        <h2>Ask in your own words.</h2>
+        <p>
+          Plain commands run as they are. Natural requests go to Apple's on-device model through
+          a bundled Swift helper, which returns a structured action that the Rust parser checks
+          every field of before anything moves. No API key, no account, no request leaves the Mac.
+        </p>
+      </div>
+
+      <div class="requests-grid">
+        <ol class="flow" data-reveal>
+          <li><span class="flow-n">1</span><span>Describe the workspace you want.</span></li>
+          <li><span class="flow-n">2</span><span>Apple Intelligence turns it into an action, on this Mac.</span></li>
+          <li><span class="flow-n">3</span><span>PanePilot validates the command.</span></li>
+          <li><span class="flow-n">4</span><span>The windows are arranged.</span></li>
+        </ol>
+
+        <div class="commands" data-reveal style="--d: .1s">
+          <p class="commands-label">Examples</p>
+          <pre><code>tidy
+Safari left
+arrange Safari and Terminal
+swap Safari and Terminal
+save layout work
+fill free space
+merge Safari windows
+undo</code></pre>
+          <p class="commands-foot">Needs macOS 26 and Apple Intelligence. Every window control works without the model.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="memory">
+    <div class="shell">
+      <p class="index" data-reveal><span>03</span>Memory</p>
+      <div class="lede-grid" data-reveal>
+        <h2>Remember the setup. Keep a way back.</h2>
+        <p>
+          Spots and layouts are keyed to the monitor setup, so a display split into two inputs
+          keeps its own layout per input. Recovery frames are written to disk before windows move.
+        </p>
+      </div>
+
+      <div class="pairs">
+        <div class="pair" data-reveal>
+          <h3>Remember</h3>
+          <dl class="defs">
+            <div><dt>Saved layout</dt><dd>A named arrangement of the whole workspace.</dd></div>
+            <div><dt>Saved spot</dt><dd>A window's position for the current monitor setup.</dd></div>
+            <div><dt>Display history</dt><dd>The arrangement for a setup, restored when it returns.</dd></div>
+          </dl>
+          <p class="aside">
+            Place a window in the same spot repeatedly and PanePilot asks <em>“Always put Mail
+            here?”</em> before remembering it. A declined offer is not repeated.
+          </p>
+        </div>
+
+        <div class="pair" data-reveal style="--d: .12s">
+          <h3>Recover</h3>
+          <dl class="defs">
+            <div><dt>Undo Last Action</dt><dd>Reverses an automatic change, merges included.</dd></div>
+            <div><dt>Restore Original</dt><dd>Returns to the first frames of the session, then pauses.</dd></div>
+            <div><dt>Verified layouts</dt><dd>Frames are checked after the move; a failed fit is rolled back.</dd></div>
+          </dl>
+          <p class="aside">
+            When windows cannot fit at the sizes their apps allow, the least-used ones stack with
+            visible edges and app icons. Click an icon to bring a window forward.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="displays">
+    <div class="shell">
+      <p class="index" data-reveal><span>04</span>Displays</p>
+      <div class="lede-grid" data-reveal>
+        <h2>Each screen gets its own logic.</h2>
+        <p>Every display is classified from its shape and arranged its own way, with nothing to configure.</p>
+      </div>
+      <table class="table table-wide" data-reveal>
+        <thead>
+          <tr><th scope="col">Display</th><th scope="col">Width</th><th scope="col">Behaviour</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>MacBook, 13&Prime;–16&Prime;</td><td class="dim">under 2000 pt</td><td>Two sides; a window or a stack on each, with app icons along the top edge of a stack</td></tr>
+          <tr><td>iMac, 27&Prime; and larger</td><td class="dim">2000 pt and up</td><td>Side by side; a window shrinks to 85% of its learned minimum before anything is stacked</td></tr>
+          <tr><td>Ultrawide</td><td class="dim">2.2:1 or 3000 pt</td><td>Side by side across the full width; windows shrink to 80% before a stack is used</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="panel">
+    <div class="shell">
+      <p class="index" data-reveal><span>05</span>The panel</p>
+      <div class="lede-grid" data-reveal>
+        <h2>One native window. No web view.</h2>
+        <p>
+          The sidebar switches pages, the status line reports what the last action did, and
+          <em>All controls</em> opens the same feature menu as the menu bar item. Closing the panel
+          leaves PanePilot running, with no Dock icon.
+        </p>
+      </div>
+
+      <figure class="tour" data-reveal>
+        <img src="assets/panel-tour.gif" alt="The PanePilot control panel pages, on loop" width="820" loading="lazy" />
+        <figcaption>Home, layouts, saved spots, protected apps, usage, behaviour and permissions.</figcaption>
+      </figure>
+
+      <div class="shots">
+        <figure data-reveal>
+          <img src="assets/panel-layouts.png" alt="Layouts page" loading="lazy" />
+          <figcaption>Layouts</figcaption>
+        </figure>
+        <figure data-reveal style="--d: .08s">
+          <img src="assets/panel-spots.png" alt="Saved spots page" loading="lazy" />
+          <figcaption>Saved spots</figcaption>
+        </figure>
+        <figure data-reveal>
+          <img src="assets/panel-protected.png" alt="Protected apps page" loading="lazy" />
+          <figcaption>Protected apps</figcaption>
+        </figure>
+        <figure data-reveal style="--d: .08s">
+          <img src="assets/panel-behaviour.png" alt="Behaviour page" loading="lazy" />
+          <figcaption>Behaviour</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="privacy">
+    <div class="shell">
+      <p class="index" data-reveal><span>06</span>Privacy</p>
+      <div class="privacy-grid">
+        <h2 data-reveal>Nothing leaves<br />your Mac.</h2>
+        <div class="privacy-copy" data-reveal style="--d: .1s">
+          <p class="privacy-lede">
+            PanePilot uses the Accessibility permission, the one macOS requires to move other
+            apps' windows, and nothing else.
+          </p>
+          <dl class="defs defs-wide">
+            <div><dt>No screen recording</dt><dd>Nothing on your screen is captured, stored or inspected.</dd></div>
+            <div><dt>No keystroke reading</dt><dd>Typed text is never recorded. Activity counts are time and input totals per app.</dd></div>
+            <div><dt>No account, no telemetry</dt><dd>No sign-up, no analytics, no advertising, no server to talk to.</dd></div>
+            <div><dt>Local state</dt><dd>Settings, spots, layouts, learned sizes, usage counts and recovery frames live in <code>~/Library/Application Support/Windowcraft/state.json</code>.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <div class="shell">
+      <p class="index" data-reveal><span>07</span>Install</p>
+      <div class="install-grid">
+        <div data-reveal>
+          <h2>Two minutes, then out of the way.</h2>
+          <ol class="steps">
+            <li>Open the DMG and drag <strong>PanePilot</strong> into Applications.</li>
+            <li>Allow PanePilot in System Settings → Privacy &amp; Security → Accessibility. The app has a button that opens that panel.</li>
+            <li>Use the menu bar icon. Opening the app again brings the panel back.</li>
+          </ol>
+          <a class="btn" href="downloads/PanePilot-1.0.0.dmg" download>
+            Download PanePilot 1.0.0
+            <span class="btn-meta">DMG · 1.2 MB</span>
+          </a>
+          <p class="note">
+            Use one installed copy at a time, and keep the app at a stable location after granting
+            permission. If macOS remembers an older development build, remove that entry and add
+            the current app. This build is ad-hoc signed, not notarized.
+          </p>
+        </div>
+
+        <div class="reqs" data-reveal style="--d: .1s">
+          <h3>Requirements</h3>
+          <dl class="defs">
+            <div><dt>macOS 14 Sonoma or later</dt><dd>Window management</dd></div>
+            <div><dt>macOS 26 + Apple Intelligence</dt><dd>Ask PanePilot</dd></div>
+            <div><dt>Apple Silicon</dt><dd>Mac</dd></div>
+            <div><dt>Accessibility permission</dt><dd>Required</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="shell footer-inner">
+    <a class="wordmark" href="#top">
+      <img src="assets/mark.svg" alt="" width="22" height="22" />
+      <span>PanePilot</span>
+    </a>
+    <p>Version 1.0.0 · Written in Rust, with a native AppKit panel and a small Swift helper for Apple's on-device model.</p>
+  </div>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>
