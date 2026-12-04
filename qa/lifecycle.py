@@ -1,0 +1,27 @@
+from pathlib import Path
+exec(Path('panepilot/qa/desktop.py').read_text().split('report={}')[0])
+r={}
+r['original']=snapshot()
+r['tidy']=click('Tidy Windows')
+time.sleep(3)
+osa('tell application "System Events" to tell process "Finder"\nset frontmost to true\nkeystroke "n" using command down\nend tell')
+time.sleep(5)
+r['opened_status']=osa('tell application "System Events" to tell process "PanePilot" to get value of every static text of window 1')
+r['opened']=snapshot()
+osa('tell application "System Events" to tell process "Finder"\nset frontmost to true\nkeystroke "w" using command down\nend tell')
+time.sleep(5)
+r['closed_status']=osa('tell application "System Events" to tell process "PanePilot" to get value of every static text of window 1')
+osa('tell application "System Events" to tell process "PanePilot" to click checkbox 1 of window 1')
+time.sleep(2)
+r['paused_before']=snapshot()
+osa('tell application "System Events" to tell process "Finder" to set size of window 1 to {810, 570}')
+time.sleep(4)
+r['paused_after']=snapshot()
+r['pause_status']=osa('tell application "System Events" to tell process "PanePilot" to get value of every static text of window 1')
+r['restore']=click('Restore Original')
+time.sleep(2)
+r['restored']=snapshot()
+r['mismatches']={k:[v,r['restored'].get(k)] for k,v in r['original'].items() if k in r['restored'] and any(abs(a-b)>3 for a,b in zip(v,r['restored'][k]))}
+r['changed_while_paused']=[k for k,v in r['paused_before'].items() if k in r['paused_after'] and r['paused_after'][k]!=v]
+Path('panepilot/qa/lifecycle-results.json').write_text(json.dumps(r,indent=2))
+print(json.dumps({k:r[k] for k in ['opened_status','closed_status','pause_status','changed_while_paused','restore','mismatches']},indent=2))

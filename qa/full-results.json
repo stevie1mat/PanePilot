@@ -1,0 +1,110 @@
+{
+  "checks": [
+    {
+      "name": "fixture has three separate windows",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "GUI Accessibility permission",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "global menu shortcut",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "app lock prevents Tidy movement",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "individual window lock",
+      "passed": true,
+      "detail": "QA Window 1"
+    },
+    {
+      "name": "switch place_new",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "switch grow",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "switch rearrange",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "switch push_resize",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "switch snap_resize",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "switch badges",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "paused resize changes only target",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "step Undo restores previous action",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "spots persisted",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "saved spots restore positions",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "close gaps action",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "forget minimum sizes",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "two stack mode",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "native merge into tabs",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "usage counters recorded",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "log exists",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "complete": true
+}

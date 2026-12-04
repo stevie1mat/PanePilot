@@ -1,0 +1,147 @@
+{
+  "original": {
+    "Finder|dist": [
+      8.0,
+      374.0,
+      554.0,
+      317.0
+    ],
+    "Finder|Downloads": [
+      578.0,
+      375.0,
+      554.0,
+      317.0
+    ],
+    "Code|Kempt.dmg \u2014 Incident.io": [
+      8.0,
+      70.0,
+      1106.0,
+      954.0
+    ],
+    "System Settings|Apple Intelligence & Siri": [
+      8.0,
+      34.0,
+      723.0,
+      808.0
+    ]
+  },
+  "tidy": "A calmer desktop., Arrange your windows. Keep new ones in place., Arranged 4 windows. Automatic placement is on., Apple Intelligence unavailable: unavailable(FoundationModels.SystemLanguageModel.Availability.UnavailableReason.modelNotReady). Enable Apple Intelligence in System Settings and allow its model to finish downloading., Windowcraft",
+  "opened_status": "A calmer desktop., Arrange your windows. Keep new ones in place., Arranged 5 windows. Automatic placement is on., Apple Intelligence unavailable: unavailable(FoundationModels.SystemLanguageModel.Availability.UnavailableReason.modelNotReady). Enable Apple Intelligence in System Settings and allow its model to finish downloading., Windowcraft",
+  "opened": {
+    "Finder|Recents": [
+      8.0,
+      541.0,
+      839.0,
+      483.0
+    ],
+    "Finder|dist": [
+      578.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "Finder|Downloads": [
+      1148.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "Code|Kempt.dmg \u2014 Incident.io": [
+      8.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "System Settings|Apple Intelligence & Siri": [
+      863.0,
+      541.0,
+      723.0,
+      483.0
+    ]
+  },
+  "closed_status": "A calmer desktop., Arrange your windows. Keep new ones in place., Arranged 4 windows. Automatic placement is on., Apple Intelligence unavailable: unavailable(FoundationModels.SystemLanguageModel.Availability.UnavailableReason.modelNotReady). Enable Apple Intelligence in System Settings and allow its model to finish downloading., Windowcraft",
+  "paused_before": {
+    "Finder|dist": [
+      578.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "Finder|Downloads": [
+      1148.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "Code|Kempt.dmg \u2014 Incident.io": [
+      8.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "System Settings|Apple Intelligence & Siri": [
+      8.0,
+      541.0,
+      723.0,
+      483.0
+    ]
+  },
+  "paused_after": {
+    "Finder|dist": [
+      578.0,
+      42.0,
+      810.0,
+      570.0
+    ],
+    "Finder|Downloads": [
+      1148.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "Code|Kempt.dmg \u2014 Incident.io": [
+      8.0,
+      42.0,
+      554.0,
+      483.0
+    ],
+    "System Settings|Apple Intelligence & Siri": [
+      8.0,
+      541.0,
+      723.0,
+      483.0
+    ]
+  },
+  "pause_status": "A calmer desktop., Arrange your windows. Keep new ones in place., Automatic placement paused. Your windows stay as they are., Apple Intelligence unavailable: unavailable(FoundationModels.SystemLanguageModel.Availability.UnavailableReason.modelNotReady). Enable Apple Intelligence in System Settings and allow its model to finish downloading., Windowcraft",
+  "restore": "A calmer desktop., Arrange your windows. Keep new ones in place., Restored 4 windows (5 saved). Automatic reflow paused., Apple Intelligence unavailable: unavailable(FoundationModels.SystemLanguageModel.Availability.UnavailableReason.modelNotReady). Enable Apple Intelligence in System Settings and allow its model to finish downloading., Windowcraft",
+  "restored": {
+    "Finder|dist": [
+      8.0,
+      374.0,
+      554.0,
+      317.0
+    ],
+    "Finder|Downloads": [
+      578.0,
+      375.0,
+      554.0,
+      317.0
+    ],
+    "Code|Kempt.dmg \u2014 Incident.io": [
+      8.0,
+      70.0,
+      1106.0,
+      954.0
+    ],
+    "System Settings|Apple Intelligence & Siri": [
+      8.0,
+      34.0,
+      723.0,
+      808.0
+    ]
+  },
+  "mismatches": {},
+  "changed_while_paused": [
+    "Finder|dist"
+  ]
+}
