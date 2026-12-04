@@ -78,6 +78,13 @@ pub struct Minimum {
     pub w: f64,
     pub h: f64,
 }
+/// A manual placement that has not been turned into a spot yet.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Candidate {
+    pub displays: String,
+    pub rect: Rect,
+    pub count: u32,
+}
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Store {
@@ -87,6 +94,9 @@ pub struct Store {
     pub earlier_spots: Vec<Spot>,
     pub usage: BTreeMap<String, BTreeMap<String, Usage>>,
     pub minimum: BTreeMap<String, Minimum>,
+    pub preferred: BTreeMap<String, Minimum>,
+    pub candidates: BTreeMap<String, Candidate>,
+    pub declined: BTreeSet<String>,
     pub original: Vec<Frame>,
     pub layouts: BTreeMap<String, Vec<Frame>>,
     pub monitor_layouts: BTreeMap<String, Vec<Frame>>,

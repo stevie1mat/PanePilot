@@ -2,7 +2,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 CARGO_BIN="${CARGO_BIN:-$HOME/.cargo/bin/cargo}"
-"$CARGO_BIN" build --release --offline
+# The app itself runs on macOS 14; the Swift helper below is built for the
+# host SDK because Apple's Foundation Models need macOS 26 at runtime.
+MACOSX_DEPLOYMENT_TARGET=14.0 "$CARGO_BIN" build --release --offline
 APP="dist/PanePilot.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" dist/releases
 cp target/release/panepilot "$APP/Contents/MacOS/PanePilot"
@@ -21,7 +23,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>CFBundleVersion</key><string>100</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

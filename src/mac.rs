@@ -577,6 +577,7 @@ unsafe fn auto_enabled(s: &mut State, enabled: bool) {
     if !enabled {
         features::clear_panels(s);
         features::hide_preview(s);
+        features::hide_prompt(s);
     }
 }
 unsafe fn tidy_windows(s: &mut State, ws: &[Window]) -> Result<String, String> {
@@ -768,6 +769,8 @@ unsafe extern "C" fn tick(_: Id, _: Sel, _: Id) {
                 } else if !frames_equal(&current, &s.observed) {
                     if stable {
                         s.features.store.overridden += 1;
+                        let before = s.observed.clone();
+                        features::note_manual(s, &ws, &before);
                         if s.features.store.settings.push_resize
                             || s.features.store.settings.snap_resize
                         {
@@ -796,6 +799,8 @@ unsafe extern "C" fn tick(_: Id, _: Sel, _: Id) {
                         }
                         s.observed = snapshot(&windows());
                         s.settling = s.observed.clone();
+                        let live = windows();
+                        features::suggest(s, &live);
                     } else {
                         s.settling = current;
                     }
@@ -889,7 +894,14 @@ fn ai_request(prompt: Option<String>) -> Result<String, String> {
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Apple AI bridge unavailable: {e}"))?;
+        .map_err(|e| {
+            if e.raw_os_error() == Some(86) || e.to_string().contains("Exec format") {
+                "Apple Intelligence needs macOS 26 or later. Every window control still works."
+                    .to_string()
+            } else {
+                format!("Apple AI bridge unavailable: {e}")
+            }
+        })?;
     if let Some(p) = prompt {
         child
             .stdin
@@ -1259,6 +1271,8 @@ pub unsafe fn run() {
         ("askAI:", ask_ai),
         ("feature:", features::dispatch),
         ("badge:", features::raise_badge),
+        ("promptYes:", features::prompt_yes),
+        ("promptNo:", features::prompt_no),
         ("menuWillOpen:", features::menu_open),
         ("controls:", all_controls),
         ("nav:", navigate),

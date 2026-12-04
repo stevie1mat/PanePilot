@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     geometry as geo,
-    model::{Spot, Store},
+    model::{Candidate, Minimum, Spot, Store},
 };
 use std::collections::{BTreeMap, BTreeSet};
 pub(super) struct Features {
@@ -25,6 +25,11 @@ pub(super) struct Features {
     pub ai_checked: std::time::Instant,
     pub last_error: String,
     pub merge_history: BTreeMap<usize, String>,
+    pub touched: BTreeMap<usize, std::time::Instant>,
+    pub constrained: bool,
+    pub prompt: Id,
+    pub prompt_app: String,
+    pub prompt_key: String,
 }
 impl Features {
     pub fn new() -> Self {
@@ -49,8 +54,78 @@ impl Features {
             ai_checked: std::time::Instant::now(),
             last_error: String::new(),
             merge_history: BTreeMap::new(),
+            touched: BTreeMap::new(),
+            constrained: false,
+            prompt: ptr::null_mut(),
+            prompt_app: String::new(),
+            prompt_key: String::new(),
         }
     }
+}
+
+/// A window the user placed by hand is left alone for this long.
+const GRACE: f64 = 120.;
+/// Consistent manual placements needed before PanePilot offers to remember one.
+const SUGGEST_AFTER: u32 = 3;
+const CASCADE_STEP: f64 = 24.;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Profile {
+    Laptop,
+    Large,
+    Ultrawide,
+}
+
+/// Classify a display so each size is arranged its own way.
+fn profile(area: Rect) -> Profile {
+    let aspect = area.w / area.h.max(1.);
+    if aspect >= 2.2 || area.w >= 3000. {
+        Profile::Ultrawide
+    } else if area.w >= 2000. {
+        Profile::Large
+    } else {
+        Profile::Laptop
+    }
+}
+
+unsafe fn held(s: &State, resting: &BTreeSet<usize>, w: &Window) -> bool {
+    locked(s, w) || resting.contains(&CFHash(w.element))
+}
+
+/// Windows touched by hand within the grace period, or locked apps.
+unsafe fn recently_touched(s: &State) -> BTreeSet<usize> {
+    let now = std::time::Instant::now();
+    s.features
+        .touched
+        .iter()
+        .filter(|(_, at)| now.duration_since(**at).as_secs_f64() < GRACE)
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// Group windows that share a spot, cascaded by a small offset.
+fn stack_groups(frames: &[Saved]) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = vec![];
+    for f in frames {
+        let mut joined = false;
+        for group in groups.iter_mut() {
+            let Some(base) = frames.iter().find(|x| x.id == group[0]) else {
+                continue;
+            };
+            let same_size =
+                (base.rect.w - f.rect.w).abs() < 6. && (base.rect.h - f.rect.h).abs() < 6.;
+            let near = (base.rect.x - f.rect.x).abs() <= 48. && (base.rect.y - f.rect.y).abs() <= 48.;
+            if same_size && near && geo::overlap_fraction(base.rect, f.rect) > 0.75 {
+                group.push(f.id);
+                joined = true;
+                break;
+            }
+        }
+        if !joined {
+            groups.push(vec![f.id]);
+        }
+    }
+    groups.into_iter().filter(|g| g.len() > 1).collect()
 }
 pub(super) fn log(message: &str) {
     use std::io::Write;
@@ -103,19 +178,7 @@ pub(super) unsafe fn checkpoint(s: &mut State, ws: &[Window]) {
 pub(super) unsafe fn finish(s: &mut State, automatic: bool) {
     s.features.store.actions += u64::from(automatic);
     s.observed = snapshot(&windows());
-    let mut groups: Vec<(Rect, Vec<usize>)> = vec![];
-    for w in &s.observed {
-        if let Some(g) = groups.iter_mut().find(|g| !command::changed(g.0, w.rect)) {
-            g.1.push(w.id);
-        } else {
-            groups.push((w.rect, vec![w.id]));
-        }
-    }
-    s.features.stacks = groups
-        .into_iter()
-        .filter(|(_, ids)| ids.len() > 1)
-        .map(|(_, ids)| ids)
-        .collect();
+    s.features.stacks = stack_groups(&s.observed);
     s.settling = s.observed.clone();
     s.known = identities(&windows());
     s.pending = s.known.clone();
@@ -242,6 +305,7 @@ unsafe fn frame_of(w: &Window) -> Rect {
 pub(super) unsafe fn apply(s: &mut State, w: &Window, r: Rect) -> Result<(), String> {
     let result = set_rect(w, r);
     let actual = frame_of(w);
+    s.features.constrained = command::changed(actual, r);
     let m = s.features.store.minimum.entry(w.app.clone()).or_default();
     if actual.w > r.w + 3. {
         m.w = m.w.max(actual.w);
@@ -314,16 +378,17 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
     s.features.stacks.clear();
     let topo = topology();
     let mut assigned = BTreeSet::new();
+    let resting = recently_touched(s);
     let mut obstacles: Vec<(Rect, Rect)> = ws
         .iter()
-        .filter(|w| locked(s, w))
+        .filter(|w| held(s, &resting, w))
         .map(|w| (screen(w), w.rect))
         .collect();
     if s.features.store.settings.spots_enabled && !ignore_spots {
         let spots = s.features.store.spots.clone();
         for spot in spots.iter().filter(|p| p.enabled && p.displays == topo) {
             if let Some(w) = ws.iter().filter(|w| w.app == spot.app).nth(spot.ordinal) {
-                if !locked(s, w) {
+                if !held(s, &resting, w) {
                     apply(s, w, spot.rect)?;
                     assigned.insert(CFHash(w.element));
                     obstacles.push((screen(w), spot.rect));
@@ -334,7 +399,7 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
     let mut groups: Vec<(Rect, Vec<&Window>)> = vec![];
     for w in ws
         .iter()
-        .filter(|w| !locked(s, w) && !assigned.contains(&CFHash(w.element)))
+        .filter(|w| !held(s, &resting, w) && !assigned.contains(&CFHash(w.element)))
     {
         let mut a = screen(w);
         if s.features.store.settings.other_display && !s.known.contains(&CFHash(w.element)) {
@@ -364,6 +429,7 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
         }
     }
     let mut moved = assigned.len();
+    let mut placed: Vec<(usize, Rect, bool)> = vec![];
     let gap = s.features.store.settings.gap;
     for (area, mut group) in groups {
         group.sort_by_key(|w| {
@@ -410,8 +476,15 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
                     .unwrap_or(240.)
             })
             .fold(240., f64::max);
-        let capacity = ((area.w / (minw + gap)).floor() as usize).max(1)
-            * ((area.h / (minh + gap)).floor() as usize).max(1);
+        let shrink = match profile(area) {
+            Profile::Laptop => 1.,
+            Profile::Large => 0.85,
+            Profile::Ultrawide => 0.8,
+        };
+        let effw = (minw * shrink).max(220.);
+        let effh = (minh * shrink).max(160.);
+        let capacity = ((area.w / (effw + gap)).floor() as usize).max(1)
+            * ((area.h / (effh + gap)).floor() as usize).max(1);
         let laptop = s.features.store.settings.laptop_stacks
             && array(msg(cls("NSScreen"), "screens")).len() == 1;
         let count = if laptop {
@@ -432,8 +505,8 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
                 count,
                 &s.features.store.settings.layout,
                 gap,
-                minw,
-                minh,
+                effw,
+                effh,
             )
         };
         if slots.is_empty() {
@@ -446,9 +519,13 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
             } else {
                 i.min(slots.len() - 1)
             };
-            apply(s, w, slots[index])?;
-            stacks[index].push(CFHash(w.element));
-            moved += 1;
+            let slot = slots[index];
+            let target = fit_preferred(s, w, slot);
+            if apply(s, w, target).is_ok() {
+                placed.push((CFHash(w.element), slot, s.features.constrained));
+                stacks[index].push(CFHash(w.element));
+                moved += 1;
+            }
         }
         for stack in stacks.into_iter().filter(|g| g.len() > 1) {
             if let Some(w) = group.iter().find(|w| CFHash(w.element) == stack[0]) {
@@ -457,10 +534,17 @@ unsafe fn arrange_once(s: &mut State, ws: &[Window], ignore_spots: bool) -> Resu
             s.features.stacks.push(stack);
         }
     }
+    if let Some(problem) = verify_placement(&placed) {
+        if let Some(frames) = s.undo.last().cloned() {
+            let _ = restore(&windows_mode(true), &frames);
+            finish(s, false);
+            return Err(problem);
+        }
+    }
     finish(s, false);
     Ok(format!(
-        "Arranged {moved} windows. {} protected.",
-        ws.iter().filter(|w| locked(s, w)).count()
+        "Arranged {moved} windows. {} left alone.",
+        ws.iter().filter(|w| held(s, &resting, w)).count()
     ))
 }
 fn fit_slots(area: Rect, n: usize, kind: &str, gap: f64, minw: f64, minh: f64) -> Vec<Rect> {
@@ -1625,10 +1709,7 @@ pub(super) unsafe fn drag_tick(s: &mut State, ws: &[Window]) -> bool {
                 if ((old.x - w.rect.x).abs() > 4. || (old.y - w.rect.y).abs() > 4.)
                     && s.features.store.settings.preview
                 {
-                    let pos: Point = msg(cls("NSEvent"), "mouseLocation");
-                    let screens = array(msg(cls("NSScreen"), "screens"));
-                    let main: NSRect = msg(screens[0], "frame");
-                    let pointer = (pos.x, main.size.h - pos.y);
+                    let pointer = pointer_point();
                     let target = ws.iter().find(|o| {
                         CFHash(o.element) != id
                             && !locked(s, o)
@@ -1638,7 +1719,8 @@ pub(super) unsafe fn drag_tick(s: &mut State, ws: &[Window]) -> bool {
                             && pointer.1 <= o.rect.y + o.rect.h
                     });
                     if let Some(target) = target.filter(|_| s.features.store.settings.split_drop) {
-                        let (a, _) = geo::split(target.rect, pointer);
+                        let (a, _) =
+                            geo::split_drop(target.rect, pointer, s.features.store.settings.gap);
                         preview(s, a);
                     } else if s.features.store.settings.fill_drop {
                         let obs: Vec<_> = ws
@@ -1665,10 +1747,7 @@ pub(super) unsafe fn drag_tick(s: &mut State, ws: &[Window]) -> bool {
                     return false;
                 }
                 if (old.x - w.rect.x).abs() > 4. || (old.y - w.rect.y).abs() > 4. {
-                    let pos: Point = msg(cls("NSEvent"), "mouseLocation");
-                    let screens = array(msg(cls("NSScreen"), "screens"));
-                    let main: NSRect = msg(screens[0], "frame");
-                    let pointer = (pos.x, main.size.h - pos.y);
+                    let pointer = pointer_point();
                     let target = ws.iter().find(|o| {
                         CFHash(o.element) != id
                             && !locked(s, o)
@@ -1677,17 +1756,28 @@ pub(super) unsafe fn drag_tick(s: &mut State, ws: &[Window]) -> bool {
                             && pointer.1 >= o.rect.y
                             && pointer.1 <= o.rect.y + o.rect.h
                     });
+                    let flags = CGEventSourceFlagsState(0);
+                    let shift = flags & (1 << 17) != 0;
+                    let command = flags & (1 << 20) != 0;
+                    if command {
+                        if let Some(target) = target {
+                            let message = stack_onto(s, w, target, ws);
+                            status(s, &message);
+                            return true;
+                        }
+                    }
                     if let Some(target) = target.filter(|_| s.features.store.settings.split_drop) {
                         checkpoint(s, ws);
-                        if CGEventSourceFlagsState(0) & (1 << 17) != 0 {
+                        let gap = s.features.store.settings.gap;
+                        if shift {
                             let _ = apply(s, w, target.rect);
                             let _ = apply(s, target, old);
                         } else {
-                            let (a, b) = geo::split(target.rect, pointer);
-                            let gap = s.features.store.settings.gap;
-                            let _ = apply(s, w, geo::inset(a, gap));
-                            let _ = apply(s, target, geo::inset(b, gap));
+                            let (a, b) = geo::split_drop(target.rect, pointer, gap);
+                            let _ = apply(s, w, a);
+                            let _ = apply(s, target, b);
                         }
+                        close_stack_edges(s, ws, id, old);
                         finish(s, true);
                         status(s, "Placed dropped window; neighboring window adjusted.");
                         return true;
@@ -1881,6 +1971,42 @@ mod tests {
     fn numeric_versions() {
         assert!(version_key("1.10.0") > version_key("1.9.0"));
     }
+
+    fn frame_at(id: usize, x: f64) -> Saved {
+        Saved {
+            id,
+            app: "Safari".into(),
+            title: String::new(),
+            rect: Rect {
+                x,
+                y: 40.,
+                w: 600.,
+                h: 400.,
+            },
+        }
+    }
+
+    #[test]
+    fn cascaded_windows_form_one_stack() {
+        let frames = vec![frame_at(1, 100.), frame_at(2, 148.), frame_at(3, 900.)];
+        let groups = stack_groups(&frames);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0], vec![1, 2]);
+    }
+
+    #[test]
+    fn displays_are_classified_by_size() {
+        let area = |w: f64, h: f64| Rect {
+            x: 0.,
+            y: 0.,
+            w,
+            h,
+        };
+        assert!(matches!(profile(area(1440., 900.)), Profile::Laptop));
+        assert!(matches!(profile(area(1728., 1117.)), Profile::Laptop));
+        assert!(matches!(profile(area(2560., 1440.)), Profile::Large));
+        assert!(matches!(profile(area(3440., 1440.)), Profile::Ultrawide));
+    }
     #[test]
     fn custom_layout_spacing() {
         let a = Rect {
@@ -1991,5 +2117,317 @@ pub(super) unsafe extern "C" fn raise_badge(_: Id, _: Sel, sender: Id) {
     } else {
         status(s, "That stacked window has closed.");
         badges(s);
+    }
+}
+
+unsafe fn pointer_point() -> (f64, f64) {
+    let pos: Point = msg(cls("NSEvent"), "mouseLocation");
+    let screens = array(msg(cls("NSScreen"), "screens"));
+    let main: NSRect = msg(screens[0], "frame");
+    (pos.x, main.size.h - pos.y)
+}
+
+/// Keep a new window near the size the user usually gives that app.
+unsafe fn fit_preferred(s: &State, w: &Window, slot: Rect) -> Rect {
+    let Some(p) = s.features.store.preferred.get(&w.app) else {
+        return slot;
+    };
+    if p.w < 220. || p.h < 160. || p.w >= slot.w || p.h >= slot.h {
+        return slot;
+    }
+    Rect {
+        w: p.w,
+        h: p.h,
+        ..slot
+    }
+}
+
+/// If an app refused its size and now covers a neighbour, the layout is rolled back.
+unsafe fn verify_placement(placed: &[(usize, Rect, bool)]) -> Option<String> {
+    let actual = windows();
+    for (i, (a, slot_a, constrained_a)) in placed.iter().enumerate() {
+        for (b, slot_b, constrained_b) in placed.iter().skip(i + 1) {
+            if !constrained_a && !constrained_b {
+                continue;
+            }
+            if !command::changed(*slot_a, *slot_b) {
+                continue;
+            }
+            let fa = actual.iter().find(|w| CFHash(w.element) == *a);
+            let fb = actual.iter().find(|w| CFHash(w.element) == *b);
+            let (Some(fa), Some(fb)) = (fa, fb) else {
+                continue;
+            };
+            if geo::overlap_fraction(frame_of(fa), frame_of(fb)) > 0.4 {
+                return Some(format!(
+                    "{} would not take its size and covered another window, so the previous layout was restored. Its real limit was remembered.",
+                    fa.app
+                ));
+            }
+        }
+    }
+    None
+}
+
+/// Remember a manual placement: grace period, preferred size, and a candidate spot.
+pub(super) unsafe fn note_manual(s: &mut State, ws: &[Window], before: &[Saved]) {
+    let topo = topology();
+    let now = std::time::Instant::now();
+    let mut changed: Vec<(usize, String, Rect)> = vec![];
+    for w in ws {
+        let id = CFHash(w.element);
+        let Some(old) = before.iter().find(|o| o.id == id) else {
+            continue;
+        };
+        let rect = frame_of(w);
+        if !command::changed(old.rect, rect) {
+            continue;
+        }
+        changed.push((id, w.app.clone(), rect));
+    }
+    for (id, app, rect) in changed {
+        s.features.touched.insert(id, now);
+        if rect.w >= 300. && rect.h >= 200. {
+            s.features.store.preferred.insert(
+                app.clone(),
+                Minimum {
+                    w: rect.w,
+                    h: rect.h,
+                },
+            );
+        }
+        let key = format!("{app}|{topo}");
+        let entry = s
+            .features
+            .store
+            .candidates
+            .entry(key)
+            .or_insert(Candidate {
+                displays: topo.clone(),
+                rect,
+                count: 0,
+            });
+        if command::changed(entry.rect, rect) {
+            entry.rect = rect;
+            entry.count = 1;
+        } else {
+            entry.count = entry.count.saturating_add(1);
+        }
+    }
+    s.features
+        .touched
+        .retain(|_, at| now.duration_since(*at).as_secs_f64() < GRACE * 2.);
+}
+
+/// Offer to remember a placement the user has now repeated.
+pub(super) unsafe fn suggest(s: &mut State, ws: &[Window]) {
+    if !s.features.prompt.is_null() || s.features.mouse_down {
+        return;
+    }
+    let topo = topology();
+    let mut pick: Option<(String, String, Rect)> = None;
+    for (key, c) in s.features.store.candidates.iter() {
+        if c.count < SUGGEST_AFTER || c.displays != topo || s.features.store.declined.contains(key) {
+            continue;
+        }
+        let app = key.rsplit_once('|').map(|(a, _)| a).unwrap_or(key);
+        if s.features
+            .store
+            .spots
+            .iter()
+            .any(|p| p.app == app && p.displays == topo)
+        {
+            continue;
+        }
+        if s.features.store.locked.contains(app) || ws.iter().filter(|w| w.app == app).count() != 1 {
+            continue;
+        }
+        pick = Some((app.to_string(), key.clone(), c.rect));
+        break;
+    }
+    if let Some((app, key, rect)) = pick {
+        show_prompt(s, &app, &key, rect);
+    }
+}
+
+unsafe fn show_prompt(s: &mut State, app: &str, key: &str, rect: Rect) {
+    hide_prompt(s);
+    let width = 336.;
+    let x = (rect.x + rect.w - width - 12.).max(rect.x + 12.);
+    let p = panel(Rect {
+        x,
+        y: rect.y + 14.,
+        w: width,
+        h: 92.,
+    });
+    let _: () = msg1(p, "setBackgroundColor:", color(0.07, 0.08, 0.09));
+    let content: Id = msg(p, "contentView");
+    let d = s.features.delegate;
+    ui_label(
+        content,
+        &format!("Always put {app} here?"),
+        frame(16., 52., width - 32., 22.),
+        15.,
+        true,
+        false,
+    );
+    ui_label(
+        content,
+        "With this monitor setup.",
+        frame(16., 33., width - 32., 18.),
+        12.,
+        false,
+        true,
+    );
+    ui_button(
+        content,
+        d,
+        "Yes, make that its spot",
+        "promptYes:",
+        frame(16., 6., 190., 26.),
+        true,
+    );
+    ui_button(
+        content,
+        d,
+        "No thanks",
+        "promptNo:",
+        frame(214., 6., 106., 26.),
+        false,
+    );
+    let _: () = msg(p, "orderFrontRegardless");
+    s.features.prompt = p;
+    s.features.prompt_app = app.into();
+    s.features.prompt_key = key.into();
+}
+
+pub(super) unsafe fn hide_prompt(s: &mut State) {
+    if !s.features.prompt.is_null() {
+        let _: () = msg1(s.features.prompt, "orderOut:", ptr::null_mut::<c_void>());
+        let _: () = msg(s.features.prompt, "release");
+        s.features.prompt = ptr::null_mut();
+    }
+    s.features.prompt_app.clear();
+    s.features.prompt_key.clear();
+}
+
+pub(super) unsafe extern "C" fn prompt_yes(_: Id, _: Sel, _: Id) {
+    let s = &mut *STATE;
+    let app = s.features.prompt_app.clone();
+    let key = s.features.prompt_key.clone();
+    hide_prompt(s);
+    let topo = topology();
+    let ws = windows();
+    let Some(w) = ws.iter().find(|w| w.app == app) else {
+        status(s, "That app is no longer open.");
+        return;
+    };
+    s.features.store.earlier_spots = s.features.store.spots.clone();
+    s.features
+        .store
+        .spots
+        .retain(|p| !(p.app == w.app && p.ordinal == 0 && p.displays == topo));
+    s.features.store.spots.push(Spot {
+        app: w.app.clone(),
+        ordinal: 0,
+        displays: topo,
+        rect: w.rect,
+        enabled: true,
+    });
+    s.features.store.settings.spots_enabled = true;
+    if let Some(c) = s.features.store.candidates.get_mut(&key) {
+        c.count = 0;
+    }
+    save(s);
+    status(s, &format!("Saved a spot for {}.", w.app));
+}
+
+pub(super) unsafe extern "C" fn prompt_no(_: Id, _: Sel, _: Id) {
+    let s = &mut *STATE;
+    let key = s.features.prompt_key.clone();
+    hide_prompt(s);
+    if !key.is_empty() {
+        s.features.store.declined.insert(key);
+        save(s);
+    }
+    status(s, "Kept your windows where they are.");
+}
+
+/// Grow the neighbour that lines up with a spot that just emptied.
+unsafe fn absorb_gap(s: &mut State, ws: &[Window], target: Rect, exclude: &[usize]) -> bool {
+    let mut best: Option<(usize, Rect)> = None;
+    let mut gain = 0.;
+    for (i, o) in ws.iter().enumerate() {
+        if exclude.contains(&CFHash(o.element)) || locked(s, o) {
+            continue;
+        }
+        if !geo::intersects(geo::expand(o.rect, 1.), geo::expand(target, 1.)) {
+            continue;
+        }
+        let obs: Vec<_> = ws
+            .iter()
+            .enumerate()
+            .filter(|(j, p)| *j != i && !exclude.contains(&CFHash(p.element)))
+            .map(|(_, p)| p.rect)
+            .collect();
+        let Some(r) = geo::fill(screen(o), o.rect, &obs, s.features.store.settings.gap) else {
+            continue;
+        };
+        let grew = r.w * r.h - o.rect.w * o.rect.h;
+        if grew > gain {
+            gain = grew;
+            best = Some((i, r));
+        }
+    }
+    match best {
+        Some((i, r)) => apply(s, &ws[i], r).is_ok(),
+        None => false,
+    }
+}
+
+/// Command-drop: several windows share one spot, cascaded so each shows an edge.
+unsafe fn stack_onto(s: &mut State, w: &Window, target: &Window, ws: &[Window]) -> String {
+    checkpoint(s, ws);
+    let base = target.rect;
+    let vacated = w.rect;
+    let me = CFHash(w.element);
+    let mut mates: Vec<&Window> = ws
+        .iter()
+        .filter(|o| CFHash(o.element) != me && !locked(s, o) && !command::changed(o.rect, base))
+        .collect();
+    mates.sort_by_key(|o| CFHash(o.element));
+    if let Some(i) = mates
+        .iter()
+        .position(|o| CFHash(o.element) == CFHash(target.element))
+    {
+        mates.swap(0, i);
+    }
+    let count = mates.len() + 1;
+    for (i, mate) in mates.iter().enumerate() {
+        let _ = apply(s, mate, geo::cascade(base, i, CASCADE_STEP, screen(mate)));
+    }
+    let _ = apply(s, w, geo::cascade(base, count - 1, CASCADE_STEP, screen(w)));
+    let after = windows();
+    let absorbed = absorb_gap(s, &after, vacated, &[me]);
+    finish(s, true);
+    let mut message = format!("Stacked {count} windows on {}'s spot.", target.app);
+    if absorbed {
+        message.push_str(" Its old spot was filled.");
+    }
+    message
+}
+
+/// Dropping a window out of a stack closes the edges the others left behind.
+unsafe fn close_stack_edges(s: &mut State, ws: &[Window], moved: usize, old: Rect) {
+    let mut mates: Vec<&Window> = ws
+        .iter()
+        .filter(|o| CFHash(o.element) != moved && !command::changed(o.rect, old) && !locked(s, o))
+        .collect();
+    if mates.len() < 2 {
+        return;
+    }
+    mates.sort_by_key(|o| CFHash(o.element));
+    for (i, mate) in mates.iter().enumerate() {
+        let _ = apply(s, mate, geo::cascade(old, i, CASCADE_STEP, screen(mate)));
     }
 }

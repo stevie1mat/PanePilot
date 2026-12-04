@@ -155,6 +155,80 @@ pub fn split(r: Rect, point: (f64, f64)) -> (Rect, Rect) {
         }
     }
 }
+/// Split a target for a drop: a third when the pointer is near an edge, otherwise a half.
+pub fn split_drop(r: Rect, point: (f64, f64), gap: f64) -> (Rect, Rect) {
+    let mut third: Option<Rect> = None;
+    let horizontal = r.w >= r.h;
+    if horizontal && r.w >= 600. {
+        let rel = (point.0 - r.x) / r.w.max(1.);
+        if rel <= 0.34 {
+            third = Some(Rect { w: r.w / 3., ..r });
+        } else if rel >= 0.66 {
+            third = Some(Rect {
+                x: r.x + r.w * 2. / 3.,
+                w: r.w / 3.,
+                ..r
+            });
+        }
+    } else if !horizontal && r.h >= 500. {
+        let rel = (point.1 - r.y) / r.h.max(1.);
+        if rel <= 0.34 {
+            third = Some(Rect { h: r.h / 3., ..r });
+        } else if rel >= 0.66 {
+            third = Some(Rect {
+                y: r.y + r.h * 2. / 3.,
+                h: r.h / 3.,
+                ..r
+            });
+        }
+    }
+    let Some(t) = third else {
+        return split(r, point);
+    };
+    let rest = if horizontal {
+        Rect {
+            x: if t.x > r.x { r.x } else { t.x + t.w },
+            y: r.y,
+            w: r.w - t.w,
+            h: r.h,
+        }
+    } else {
+        Rect {
+            x: r.x,
+            y: if t.y > r.y { r.y } else { t.y + t.h },
+            w: r.w,
+            h: r.h - t.h,
+        }
+    };
+    (inset(t, gap), inset(rest, gap))
+}
+
+/// Offset a window in a stack so every member shows an edge.
+pub fn cascade(base: Rect, index: usize, step: f64, area: Rect) -> Rect {
+    let d = index as f64 * step;
+    Rect {
+        x: (base.x + d).clamp(area.x, (area.x + area.w - base.w).max(area.x)),
+        y: (base.y + d).clamp(area.y, (area.y + area.h - base.h).max(area.y)),
+        w: base.w,
+        h: base.h,
+    }
+}
+
+/// How much of the smaller rectangle the overlap covers, from 0 to 1.
+pub fn overlap_fraction(a: Rect, b: Rect) -> f64 {
+    let x = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+    let y = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+    if x <= 0. || y <= 0. {
+        return 0.;
+    }
+    let smaller = (a.w * a.h).min(b.w * b.h);
+    if smaller <= 0. {
+        0.
+    } else {
+        x * y / smaller
+    }
+}
+
 pub fn snap(area: Rect, r: Rect, others: &[Rect]) -> Rect {
     let mut xs = vec![
         area.x,
@@ -235,6 +309,33 @@ mod tests {
         assert_eq!(r.w, 750.);
         assert!(!intersects(r, neighbor));
     }
+    #[test]
+    fn drop_third_keeps_the_rest() {
+        let a = area();
+        let (third, rest) = split_drop(a, (a.x + 10., a.y + 40.), 8.);
+        assert!(!intersects(third, rest));
+        assert!(third.w < rest.w);
+        assert!(contains(a, third) && contains(a, rest));
+        let (half, other) = split_drop(a, (a.x + a.w / 2., a.y + a.h / 2.), 8.);
+        assert!((half.w - other.w).abs() < 1.);
+    }
+
+    #[test]
+    fn cascade_stays_on_screen() {
+        let a = area();
+        let base = Rect {
+            x: a.x + a.w - 420.,
+            y: a.y + a.h - 320.,
+            w: 420.,
+            h: 320.,
+        };
+        for i in 0..6 {
+            let r = cascade(base, i, 24., a);
+            assert!(contains(a, r));
+            assert_eq!(r.w, base.w);
+        }
+    }
+
     #[test]
     fn split_covers_target() {
         let a = area();

@@ -1,3 +1,15 @@
+# Window behaviour pass — 2026-12-04 (branch feature/window-behaviour)
+
+- Added Command-drop stacking: windows share one spot, cascaded by 24 points so each shows an edge, the dropped window's old spot is filled by the neighbour that lines up with it, and dragging a window back out re-tiles the rest.
+- Drops near an edge of the target now take a third; drops toward the middle still split in half. Shift-drop still swaps. The drag preview uses the same geometry as the drop.
+- Arrangement classifies each display (laptop under 2000 points, larger screen, ultrawide by aspect or width) and lets windows shrink to 85% or 80% of their learned minimum before a stack is used.
+- A new window is placed near the size last given to that app. A manual placement repeated three times offers to become a spot for the current monitor setup, with a Yes and a No thanks; declined offers are stored and not repeated.
+- A window placed by hand is treated as protected by automation for two minutes, alongside locked apps and windows.
+- Layouts are verified against the frames apps actually took; if a constrained window covers a neighbour the previous layout is restored and the app's real limit is kept for the next pass.
+- The bundle now declares `LSMinimumSystemVersion` 14.0 and the Rust binary is built with `MACOSX_DEPLOYMENT_TARGET=14.0`. The Swift helper still targets the host SDK because Apple Foundation Models are macOS 26 only; when the helper cannot run, the panel says so and every window control keeps working.
+- `cargo test --offline`: 15 passed. `cargo clippy --offline -- -D warnings`: passed. `scripts/build.sh`: passed, bundle signed and `LSMinimumSystemVersion` confirmed as 14.0, own-window render path still writes a screenshot.
+- Not verified in this pass: the new pointer interactions (Command-drop, third drops, spot prompt buttons, two-minute grace) were not exercised on a live desktop. They are covered by geometry, stack-grouping and display-profile unit tests only.
+
 # Desktop validation — 2026-12-03
 
 Used System Events UI automation to reproduce and fix the reported Accessibility failure.

@@ -18,7 +18,9 @@ The window engine and all layout logic are written in Rust. The menu bar item an
 
 **Per-display layouts.** Every display is arranged on its own. PanePilot picks an adaptive layout from the display's shape and the number of windows, or you can pin it to columns, rows, or main window with a stack. Window gaps are adjustable from 0 to 16 points.
 
-**Drag and drop.** Drag a window over empty space and let go: it fills that space exactly, stopping at its neighbours. Drop a window onto another and it takes a half of the target, or a third near the target's edge, while the other keeps the rest. A translucent preview shows the landing spot while you drag.
+**Drag and drop.** Drag a window over empty space and let go: it fills that space exactly, stopping at its neighbours. Drop a window onto another and it takes a half of the target, or a third when you drop near the target's edge, while the other keeps the rest. A translucent preview shows the landing spot while you drag.
+
+**Two modifiers.** Hold **Shift** while dropping one window onto another and they trade places and sizes, even across displays. Hold **Command** while dropping and the windows share one spot, cascaded so each shows an edge; the dropped window's old spot is filled by the neighbour that lines up with it, and dragging a window back out closes the edges the rest left behind.
 
 **Swap and reflow.** Hold Shift while dropping one window onto another and the two trade places and sizes, even across displays. Resize any window and the neighbours reflow around it, keeping your edited frame and their far edges. Edges snap to neighbouring edges, halves and thirds.
 
@@ -28,11 +30,33 @@ The window engine and all layout logic are written in Rust. The menu bar item an
 
 **Spots, layouts and display history.** A spot remembers a window's position for one monitor setup. Save the whole arrangement as a named layout, restore it later, and let PanePilot put windows back when a monitor setup returns. Locked apps and individually locked windows are never moved by automation.
 
-**Learning, within limits.** PanePilot learns how small each app's windows really go, so it stops asking for sizes the app refuses. It counts active time, activations, clicks, keys and scrolls to decide which windows deserve the room. Counts only: screen contents and typed text are never recorded, and learned data can be cleared from the menu at any time.
+**Learning, within limits.** PanePilot learns how small each app's windows really go, so it stops asking for sizes the app refuses, and it remembers the size you usually give an app so a new window opens near that size. It counts active time, activations, clicks, keys and scrolls to decide which windows deserve the room. Counts only: screen contents and typed text are never recorded, and learned data can be cleared from the menu at any time.
+
+**It asks before it remembers.** Place a window by hand a few times in the same spot and PanePilot offers to save that spot for the current monitor setup — "Always put Mail here?" — with a Yes and a No thanks. It never turns a placement into a spot on its own, and a declined offer is not repeated.
 
 **Ask PanePilot.** Describe an arrangement in words — "put Finder and Code next to each other", "make room for my browser". Apple's Foundation Models turn the request into a structured command, which the Rust parser validates before anything is executed. Window management works whether or not the model is ready.
 
 **Undo and recovery.** Every automatic change can be undone, the original frames from before the session's first change can be restored in one step, and recovery frames are written to disk before windows move.
+
+**Checked after it lands.** After a layout, PanePilot compares the frames each app actually took. If an app refused its size and now covers a neighbour, the previous layout is restored and the app's real limit is remembered for next time.
+
+**Hands off what you just touched.** A window you moved by hand is left alone by automation for two minutes, so a deliberate placement is not undone by the next layout pass.
+
+---
+
+## How each screen is arranged
+
+Every display is classified from its shape and arranged its own way, with nothing to configure.
+
+| Display | Width | Behaviour |
+| --- | --- | --- |
+| MacBook, 13" to 16" | under 2000 pt | Two big sides; a window or a stack on each, with app icons along the top edge of a stack |
+| Larger screen, iMac or 27" | 2000 pt and up | Windows sit side by side; when the display fills up a window shrinks to 85% of its learned minimum before anything is stacked |
+| Ultrawide | 2.2:1 or wider, or 3000 pt | Side by side across the whole width, windows shrink to 80% of their minimum before a stack is used |
+
+While there is still room at those sizes, nothing is stacked. Spots and saved layouts are keyed to the monitor setup, so a display split into two inputs keeps its own layout per input.
+
+> The `Behaviour` page keeps the single-display two-stack mode as a manual override for people who prefer it on a MacBook.
 
 ---
 
@@ -113,6 +137,7 @@ The local build is ad-hoc signed, not notarized. `VALIDATION.md` and `qa/*-resul
 
 ## Requirements
 
-- macOS 26 or later (Apple Foundation Models for Ask PanePilot)
+- macOS 14 Sonoma or later for window management
+- macOS 26 or later with Apple Intelligence for Ask PanePilot; every window control works without it
 - Apple Silicon
 - Accessibility permission for PanePilot
