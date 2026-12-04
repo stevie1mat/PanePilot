@@ -1,8 +1,8 @@
 # PanePilot
 
-[![Watch the 30-second PanePilot demo](docs/demo/panepilot-demo.jpg)](https://github.com/stevie1mat/PanePilot/blob/main/docs/demo/panepilot-demo.mp4)
+https://github.com/user-attachments/assets/7e3cd955-faad-4958-9fcd-047862cefc18
 
-**[Watch the 30-second demo](https://github.com/stevie1mat/PanePilot/blob/main/docs/demo/panepilot-demo.mp4)** — automatic layouts, restore, and Ask PanePilot with Apple Intelligence.
+30-second demo — automatic layouts, restore, and Ask PanePilot with Apple Intelligence.
 
 A local window manager for macOS. PanePilot reads the free space on your displays and keeps every window in it: windows are placed when they open, neighbours grow into space that closes, and nothing is moved unless the geometry allows it.
 
