@@ -16,33 +16,62 @@ The window engine and all layout logic are written in Rust. The menu bar item an
 
 ## What it does
 
-**Automatic placement.** A new window lands in free space, or the layout makes room for it. Closing a window or quitting an app lets its neighbours grow into the gap. Slivers of empty space between windows are filled by the window that lines up with them, and one command closes gaps all the way to the screen edges.
+### Keeps your workspace in shape
 
-**Per-display layouts.** Every display is arranged on its own. PanePilot picks an adaptive layout from the display's shape and the number of windows, or you can pin it to columns, rows, or main window with a stack. Window gaps are adjustable from 0 to 16 points.
+![Before and after diagrams showing automatic placement, resize reflow, and growth into freed space](docs/diagrams/adaptive-workspace.svg)
 
-**Drag and drop.** Drag a window over empty space and let go: it fills that space exactly, stopping at its neighbours. Drop a window onto another and it takes a half of the target, or a third when you drop near the target's edge, while the other keeps the rest. A translucent preview shows the landing spot while you drag.
+Open an app and PanePilot finds room for it. Resize a window and its neighbours reflow. Close one and nearby windows grow into the space it leaves. Each display is arranged separately, with adaptive layouts or your choice of columns, rows, or a main window with a stack; gaps are adjustable from 0 to 16 points.
 
-**Two modifiers.** Hold **Shift** while dropping one window onto another and they trade places and sizes, even across displays. Hold **Command** while dropping and the windows share one spot, cascaded so each shows an edge; the dropped window's old spot is filled by the neighbour that lines up with it, and dragging a window back out closes the edges the rest left behind.
+When windows cannot fit at the sizes their apps allow, PanePilot stacks the least-used ones with visible edges and app icons. Click an icon to bring a window forward. **Fill Free Space** expands the focused window; **Close Gaps Now** fills slivers all the way to the screen edges.
 
-**Swap and reflow.** Hold Shift while dropping one window onto another and the two trade places and sizes, even across displays. Resize any window and the neighbours reflow around it, keeping your edited frame and their far edges. Edges snap to neighbouring edges, halves and thirds.
+### Drag to arrange
 
-**Stacks instead of overlaps.** When a display cannot fit every window at the sizes the apps actually allow, the least-used windows are stacked behind each other instead of being squeezed into strips. A single display can use two large stacks side by side, with app icons along the top edge of each stack; clicking an icon raises that window.
+A translucent preview shows where your window will land.
 
-**Merge into tabs.** Merge an app's windows into tabs in one window through the app's own Merge All Windows command, where the app supports it. Undo selects the original tabs and detaches them again.
+| Gesture | Result |
+| --- | --- |
+| Drop into empty space | Fill the available space, stopping at neighbours |
+| Drop onto a window | Split its space in half, or into thirds near its edge |
+| **Shift** + drop onto a window | Swap positions and sizes, including across displays |
+| **Command** + drop onto a window | Cascade both windows in one spot; fill the space left behind |
+| Resize a window | Reflow neighbours and snap edges to nearby windows, halves, or thirds |
 
-**Spots, layouts and display history.** A spot remembers a window's position for one monitor setup. Save the whole arrangement as a named layout, restore it later, and let PanePilot put windows back when a monitor setup returns. Locked apps and individually locked windows are never moved by automation.
+A window you move by hand is left alone by automation for **two minutes**. Protected apps and individually locked windows stay put. For apps that support **Merge All Windows**, PanePilot can merge their windows into tabs; Undo detaches the original tabs again.
 
-**Learning, within limits.** PanePilot learns how small each app's windows really go, so it stops asking for sizes the app refuses, and it remembers the size you usually give an app so a new window opens near that size. It counts active time, activations, clicks, keys and scrolls to decide which windows deserve the room. Counts only: screen contents and typed text are never recorded, and learned data can be cleared from the menu at any time.
+### Ask in your own words
 
-**It asks before it remembers.** Place a window by hand a few times in the same spot and PanePilot offers to save that spot for the current monitor setup — "Always put Mail here?" — with a Yes and a No thanks. It never turns a placement into a spot on its own, and a declined offer is not repeated.
+```mermaid
+flowchart LR
+    A["Put Finder and Code<br/>next to each other"] --> B["Apple Intelligence<br/>on your Mac"]
+    B --> C["PanePilot validates<br/>the command"]
+    C --> D["Arrange the windows"]
+```
 
-**Ask PanePilot.** Describe an arrangement in words — "put Finder and Code next to each other", "make room for my browser". Apple's Foundation Models turn the request into a structured command, which the Rust parser validates before anything is executed. Window management works whether or not the model is ready.
+**Ask PanePilot** turns a natural request into a structured action that the Rust parser checks before running. No API key, account, or cloud request. Requires macOS 26 and Apple Intelligence; all window controls work without the model.
 
-**Undo and recovery.** Every automatic change can be undone, the original frames from before the session's first change can be restored in one step, and recovery frames are written to disk before windows move.
+### Remember the setup you like
 
-**Checked after it lands.** After a layout, PanePilot compares the frames each app actually took. If an app refused its size and now covers a neighbour, the previous layout is restored and the app's real limit is remembered for next time.
+| Remember | Bring back |
+| --- | --- |
+| **Saved layout** | A named arrangement of your whole workspace |
+| **Saved spot** | A window's position for the current monitor setup |
+| **Display history** | The arrangement for a monitor setup when it returns |
 
-**Hands off what you just touched.** A window you moved by hand is left alone by automation for two minutes, so a deliberate placement is not undone by the next layout pass.
+Repeatedly place a window in the same spot and PanePilot asks **“Always put Mail here?”** before remembering it. You choose Yes or No thanks; a declined offer is not repeated.
+
+PanePilot also learns the minimum sizes apps actually accept and the sizes you usually use. Activity counts help decide which windows deserve space: active time, activations, clicks, keys, and scrolls. Screen contents and typed text are never recorded, and learned data can be cleared at any time.
+
+### Check the result. Keep a way back.
+
+```mermaid
+flowchart LR
+    A["Save recovery frames"] --> B["Move windows"]
+    B --> C{"Did the windows<br/>fit without overlap?"}
+    C -->|Yes| D["Keep the layout"]
+    C -->|No| E["Restore previous layout<br/>and learn the app's limit"]
+```
+
+**Undo Last Action** reverses an automatic change. **Restore Original Layout and Pause** returns to the frames saved before the session's first change and pauses automation. Recovery frames are written to disk before windows move.
 
 ---
 
