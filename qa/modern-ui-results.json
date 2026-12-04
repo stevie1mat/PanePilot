@@ -1,7 +1,0 @@
-{
-  "buttons": "All controls, Show log, Accessibility Settings, Tidy Windows, Restore Original, Ask AI, missing value, missing value, missing value",
-  "tidy": "PanePilot, WORKSPACE, Overview, Local. Private. Yours., \u2303\u2325 Space\nOpen menu anywhere, A calmer desktop., Your windows, working together., Arrange your workspace, Fit your open windows into a balanced layout.\nYour original positions are always recoverable., Keep things in place, Arranged 2 windows. 0 protected., Ask naturally, Apple on-device AI ready. Requests stay on this Mac., PanePilot",
-  "restore": "PanePilot, WORKSPACE, Overview, Local. Private. Yours., \u2303\u2325 Space\nOpen menu anywhere, A calmer desktop., Your windows, working together., Arrange your workspace, Fit your open windows into a balanced layout.\nYour original positions are always recoverable., Keep things in place, Restored 2 windows (2 saved). Automatic reflow paused., Ask naturally, Apple on-device AI ready. Requests stay on this Mac., PanePilot",
-  "paused": true,
-  "passed": true
-}

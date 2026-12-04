@@ -1,9 +1,0 @@
-/target
-/dist
-/qa/PanePilotQA.app
-/qa/drag
-/qa/panel.png
-/*.dmg
-/*.dmg.sha256
-__pycache__/
-*.pyc
